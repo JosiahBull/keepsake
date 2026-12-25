@@ -1,5 +1,7 @@
 use keepsake_server::{
-    config::Config, db, health, http, lifecycle, notifications, router_with_mcp,
+    config::Config,
+    db, health, http, lifecycle, notifications, router_with_mcp,
+    telemetry::{Requests, Telemetry},
 };
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
@@ -14,18 +16,27 @@ fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let config = Config::from_env()?;
+    let telemetry = Telemetry::from_env()?;
+    let requests = telemetry.as_ref().map(Telemetry::requests);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
     let result = runtime.block_on(lifecycle::run(config.shutdown_grace, |shutdown| {
-        serve(config, shutdown)
+        serve(config, shutdown, requests)
     }));
     // A filesystem operation on Tokio's blocking pool must not make a forced stop unbounded.
     runtime.shutdown_timeout(Duration::from_secs(1));
+    if let Some(telemetry) = telemetry {
+        telemetry.shutdown();
+    }
     result
 }
 
-async fn serve(config: Config, shutdown: CancellationToken) -> anyhow::Result<()> {
+async fn serve(
+    config: Config,
+    shutdown: CancellationToken,
+    requests: Option<Requests>,
+) -> anyhow::Result<()> {
     tracing::info!("starting keepsake");
     let pool = db::connect(&config.database_url).await?;
     // Work left in tmp/ by a previous run is incomplete by definition.
@@ -52,6 +63,10 @@ async fn serve(config: Config, shutdown: CancellationToken) -> anyhow::Result<()
             notifier,
             config.mcp,
         );
+        let app = match requests {
+            Some(requests) => app.layer(axum::Extension(requests)),
+            None => app,
+        };
         let served = http::serve(listener, app, config.http, shutdown).await;
         reminders_stop.cancel();
         if let Err(error) = reminders.await {

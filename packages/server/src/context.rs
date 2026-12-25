@@ -18,7 +18,7 @@ pub(crate) fn wrap(app: Router) -> Router {
 
 async fn request_context(request: Request, next: Next) -> Response {
     let request_id = Uuid::new_v4().to_string();
-    let method = request.method().clone();
+    let method = crate::telemetry::method_name(request.method());
     let route = request
         .extensions()
         .get::<MatchedPath>()
@@ -26,6 +26,15 @@ async fn request_context(request: Request, next: Next) -> Response {
         .unwrap_or("unmatched")
         .to_owned();
     let is_api = request.uri().path() == "/api" || request.uri().path().starts_with("/api/");
+    let telemetry = request
+        .extensions()
+        .get::<crate::telemetry::Requests>()
+        .map(|requests| {
+            (
+                requests.clone(),
+                requests.start(request.headers(), method, &route),
+            )
+        });
     let span = tracing::info_span!("http.request", %request_id, %method, %route);
 
     async move {
@@ -38,9 +47,13 @@ async fn request_context(request: Request, next: Next) -> Response {
             "x-request-id",
             request_id.parse().expect("UUID is a header value"),
         );
+        let elapsed = started.elapsed();
+        if let Some((requests, server_span)) = telemetry {
+            requests.finish(server_span, method, &route, response.status(), elapsed);
+        }
         tracing::info!(
             status = response.status().as_u16(),
-            duration_ms = started.elapsed().as_millis(),
+            duration_ms = elapsed.as_millis(),
             "request complete"
         );
         response

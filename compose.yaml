@@ -3,6 +3,10 @@ services:
   keepsake:
     image: ${KEEPSAKE_IMAGE:-ghcr.io/josiahbull/keepsake:0.10.0}
     build: .
+    # To use an OTLP collector, set a base URL reachable from this container.
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-keepsake}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
