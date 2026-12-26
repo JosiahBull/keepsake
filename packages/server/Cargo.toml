@@ -11,6 +11,9 @@ base64ct = { version = "1", features = ["alloc"] }
 hyper-util.workspace = true
 keepsake-core = { path = "../core" }
 keepsake-mcp = { path = "../mcp" }
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

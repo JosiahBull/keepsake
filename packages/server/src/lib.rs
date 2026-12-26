@@ -16,6 +16,7 @@ mod profile_schema;
 mod profiles_api;
 mod shares_api;
 mod study_api;
+pub mod telemetry;
 
 use axum::{
     Extension, Json, Router,

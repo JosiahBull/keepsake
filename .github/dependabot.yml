@@ -19,6 +19,12 @@ updates:
         update-types: ["version-update:semver-minor"]
       - dependency-name: http-body-util
         update-types: ["version-update:semver-minor"]
+      - dependency-name: opentelemetry
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: opentelemetry_sdk
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: opentelemetry-otlp
+        update-types: ["version-update:semver-minor"]
       - dependency-name: reqwest
         update-types: ["version-update:semver-minor"]
       - dependency-name: scraper

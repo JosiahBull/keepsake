@@ -474,6 +474,8 @@ Node is only needed to build the frontend.
 | `BIND_ADDR` | `127.0.0.1:8080` | HTTP listening address |
 | `WEB_DIR` | `packages/web/dist` | Built frontend directory |
 | `RUST_LOG` | `info` | Server log filter |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | Optional OTLP/HTTP base URL for HTTP request telemetry |
+| `OTEL_SERVICE_NAME` | `keepsake` | OpenTelemetry service name |
 | `SHUTDOWN_GRACE_SECS` | `10` | Shutdown budget for HTTP draining and database closure |
 | `HEADER_READ_TIMEOUT_SECS` | `15` | Deadline for receiving an HTTP request head |
 | `CONNECTION_TIMEOUT_SECS` | `120` | Maximum connection lifetime, including keep-alive and blocked writes |
@@ -484,6 +486,19 @@ Node is only needed to build the frontend.
 | `PUSH_CONTACT` | `https://github.com/JosiahBull/keepsake` | `mailto:` or `https:` contact sent to push services with each reminder |
 | `KEEPSAKE_MCP` | `off` | Most agent access any profile may choose: `off`, `read` or `write`. See [Agent access](docs/mcp.md) |
 | `KEEPSAKE_MCP_ALLOWED_HOSTS` | none | Comma-separated host names MCP clients may use besides loopback |
+
+To enable OpenTelemetry, set `OTEL_EXPORTER_OTLP_ENDPOINT` to a collector base URL
+such as `http://collector:4318`. Leave it blank to disable all exporters. The server
+batches gzip-compressed protobuf to `/v1/logs`, `/v1/traces` and `/v1/metrics`.
+A malformed endpoint fails startup. An unreachable collector can lose data while
+the server continues handling requests.
+
+Each completed request produces a server span, a correlated summary log and a
+`http.server.request.duration` histogram observation in seconds. The summary records
+the method, route template, response status and elapsed milliseconds. Raw paths, fact
+data, query strings, headers and diagnostic error text stay out of these signals.
+`RUST_LOG` controls console output independently. The server accepts W3C `traceparent`
+for correlation. Have the trusted reverse proxy overwrite this header at ingress.
 
 Run the server from the repository root with its defaults. `.env` files are not loaded
 automatically. Embedded, append-only migrations run on startup. SQLite uses WAL, foreign
@@ -504,6 +519,7 @@ the body-size setting accepts 1–16777216 bytes. Invalid settings fail startup.
 
 SIGINT or SIGTERM starts graceful shutdown. A second signal forces shutdown. The grace
 budget includes closing SQLite; runtime cleanup can take up to one additional second.
+When enabled, telemetry gets up to two more seconds for a final flush.
 Give the container or service manager a longer stop grace than this combined budget.
 
 ```sh
