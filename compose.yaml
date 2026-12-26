@@ -1,7 +1,7 @@
 name: keepsake
 services:
   keepsake:
-    image: ${KEEPSAKE_IMAGE:-ghcr.io/josiahbull/keepsake:0.10.0}
+    image: ${KEEPSAKE_IMAGE:-ghcr.io/josiahbull/keepsake:0.11.0}
     build: .
     # To use an OTLP collector, set a base URL reachable from this container.
     environment:
